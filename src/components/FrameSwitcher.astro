@@ -1,0 +1,259 @@
+---
+import VideoEmbed from './VideoEmbed.astro';
+import type { Frame } from '../data/projects';
+
+interface Props {
+  frames: Frame[];
+  mode: 'steps' | 'compare';
+  tint: string;
+}
+const { frames, mode, tint } = Astro.props;
+const [before, after] = frames;
+---
+
+<div class="fs" data-mode={mode} style={`--tint: ${tint}`}>
+  <div class="fs-stage">
+    {mode === 'compare' && before?.type !== 'video' && after?.type !== 'video' ? (
+      <div class="fs-compare" style="--pos: 50%">
+        <img src={after.src} alt={after.alt} class="fs-img" />
+        <div class="fs-before"><img src={before.src} alt={before.alt} class="fs-img" /></div>
+        <div class="fs-handle" aria-hidden="true"><span></span></div>
+        <input class="fs-range" type="range" min="0" max="100" value="50" aria-label="Drag to compare before and after" />
+      </div>
+    ) : (
+      frames.map((f, i) => (
+        <div class="fs-frame" data-i={i} aria-hidden={i === 0 ? 'false' : 'true'} inert={i !== 0}>
+          {f.type === 'video'
+            ? <div class="fs-video"><VideoEmbed videoId={f.videoId} thumbnail={f.thumbnail} /></div>
+            : <img src={f.src} alt={f.alt} class="fs-img" loading={i === 0 ? 'eager' : 'lazy'} />}
+        </div>
+      ))
+    )}
+  </div>
+
+  <div class="fs-bar">
+    <div class="fs-tabs" role="tablist" aria-label="Project views">
+      {(mode === 'compare' ? frames.slice(0, 2) : frames).map((f, i) => (
+        <button class="fs-tab" role="tab" data-i={i} aria-selected={i === 0 ? 'true' : 'false'}>
+          {mode === 'steps' && <span class="fs-num">{f.type === 'video' ? '▶' : i + 1}</span>}
+          {f.label}
+          {mode === 'steps' && <span class="fs-progress" aria-hidden="true"></span>}
+        </button>
+      ))}
+    </div>
+    <span class="fs-hint" aria-hidden="true">← →</span>
+  </div>
+  <p class="fs-caption" aria-live="polite">{frames[0]?.caption}</p>
+  <script type="application/json" class="fs-captions" set:html={JSON.stringify(frames.map(f => f.caption ?? ''))} />
+</div>
+
+<style>
+  .fs { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  .fs-stage {
+    position: relative;
+    display: grid;
+    border-radius: 20px;
+    overflow: hidden;
+    background: var(--tint);
+    aspect-ratio: 3600 / 2280;
+  }
+  :global(html[data-theme="dark"]) .fs-stage {
+    background: color-mix(in srgb, var(--tint) 6%, var(--bg));
+  }
+
+  .fs-frame {
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    transform: scale(0.985);
+    transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .fs-frame[aria-hidden="false"] { opacity: 1; transform: none; }
+
+  .fs-img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+
+  .fs-video { width: 86%; }
+  .fs-video :global(.yt-wrapper) { margin-top: 0; box-shadow: 0 20px 60px rgba(48, 55, 78, 0.18); }
+
+  /* compare */
+  .fs-compare { grid-area: 1 / 1; position: relative; }
+  .fs-compare > .fs-img { position: absolute; inset: 0; }
+  .fs-before { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
+  .fs-compare.is-animating .fs-before { transition: clip-path 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .fs-compare.is-animating .fs-handle { transition: left 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .fs-handle {
+    position: absolute; top: 0; bottom: 0; left: var(--pos);
+    width: 2px; margin-left: -1px; background: #fff;
+    box-shadow: 0 0 0 1px rgba(48, 55, 78, 0.08);
+    pointer-events: none;
+  }
+  .fs-handle span {
+    position: absolute; top: 50%; left: 50%;
+    width: 36px; height: 36px; margin: -18px 0 0 -18px;
+    border-radius: 50%; background: #fff;
+    box-shadow: 0 4px 16px rgba(48, 55, 78, 0.2);
+  }
+  .fs-handle span::before {
+    content: '‹ ›'; position: absolute; inset: 0; display: grid; place-items: center;
+    font: 500 14px/1 'Geist Mono', monospace; color: #30374E; letter-spacing: 2px;
+  }
+  .fs-range {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; margin: 0; touch-action: pan-y;
+  }
+
+  /* controls */
+  .fs-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .fs-tabs {
+    display: inline-flex; gap: 2px; padding: 3px;
+    border-radius: 999px; background: var(--ink-faint);
+    max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  }
+  .fs-tabs::-webkit-scrollbar { display: none; }
+  .fs-tab {
+    position: relative; overflow: hidden;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 16px; border: 0; border-radius: 999px;
+    background: transparent; color: var(--ink-dim);
+    font: 400 14px/1 'Geist', sans-serif; white-space: nowrap;
+    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .fs-tab:hover { color: var(--ink); }
+  .fs-tab[aria-selected="true"] {
+    background: var(--bg); color: var(--ink);
+    box-shadow: 0 1px 2px rgba(48, 55, 78, 0.08), 0 2px 8px rgba(48, 55, 78, 0.06);
+  }
+  .fs-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .fs-num { font: 500 11px/1 'Geist Mono', monospace; opacity: 0.5; }
+  .fs-progress {
+    position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2px;
+    border-radius: 2px; background: var(--accent);
+    transform: scaleX(0); transform-origin: left; opacity: 0;
+  }
+  .fs.is-playing .fs-tab[aria-selected="true"] .fs-progress {
+    opacity: 1; animation: fs-fill var(--dur, 5s) linear forwards;
+  }
+  @keyframes fs-fill { to { transform: scaleX(1); } }
+
+  .fs-hint { font: 400 12px/1 'Geist Mono', monospace; color: var(--ink-dim); opacity: 0.7; letter-spacing: 0.1em; }
+  .fs-caption { font-size: 14px; line-height: 1.5; color: var(--ink-dim); min-height: 1.5em; }
+
+  @media (hover: none), (max-width: 600px) { .fs-hint { display: none; } }
+  @media (max-width: 600px) {
+    .fs-stage { border-radius: 14px; }
+    .fs-tab { padding: 8px 12px; font-size: 13px; }
+    .fs-num { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fs-frame { transition: opacity 0.2s ease; transform: none; }
+  }
+</style>
+
+<script>
+  const DURATION = 5000;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.querySelectorAll<HTMLElement>('.fs').forEach(root => {
+    const mode = root.dataset.mode;
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('.fs-tab')];
+    const frames = [...root.querySelectorAll<HTMLElement>('.fs-frame')];
+    const caption = root.querySelector<HTMLElement>('.fs-caption')!;
+    const captions: string[] = JSON.parse(root.querySelector('.fs-captions')?.textContent || '[]');
+    let current = 0;
+
+    const selectTab = (i: number) => {
+      tabs.forEach((t, j) => {
+        t.setAttribute('aria-selected', String(i === j));
+        t.tabIndex = i === j ? 0 : -1;
+      });
+      caption.textContent = captions[i] ?? '';
+      current = i;
+    };
+
+    // ── Compare mode ──────────────────────────────────────────
+    if (mode === 'compare') {
+      const cmp = root.querySelector<HTMLElement>('.fs-compare')!;
+      const range = root.querySelector<HTMLInputElement>('.fs-range')!;
+      const setPos = (p: number, animate = false) => {
+        cmp.classList.toggle('is-animating', animate);
+        cmp.style.setProperty('--pos', `${p}%`);
+        range.value = String(p);
+      };
+      range.addEventListener('input', () => {
+        const p = Number(range.value);
+        setPos(p);
+        selectTab(p >= 50 ? 0 : 1);
+      });
+      const go = (i: number) => { selectTab(i); setPos(i === 0 ? 100 : 0, true); };
+      tabs.forEach((t, i) => t.addEventListener('click', () => go(i)));
+      root.addEventListener('keydown', e => {
+        if (e.key === 'ArrowLeft') go(0);
+        if (e.key === 'ArrowRight') go(1);
+      });
+      selectTab(0);
+      return;
+    }
+
+    // ── Steps mode ────────────────────────────────────────────
+    const lastImage = frames.findLastIndex(f => !f.querySelector('.fs-video'));
+    let timer: number | undefined;
+    let stopped = reduceMotion;
+
+    const show = (i: number) => {
+      i = (i + frames.length) % frames.length;
+      frames.forEach((f, j) => {
+        const on = i === j;
+        f.setAttribute('aria-hidden', String(!on));
+        f.toggleAttribute('inert', !on);
+      });
+      selectTab(i);
+      // restart progress animation
+      tabs.forEach(t => {
+        const bar = t.querySelector<HTMLElement>('.fs-progress');
+        if (bar) { bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = ''; }
+      });
+    };
+
+    const schedule = () => {
+      clearTimeout(timer);
+      if (stopped) { root.classList.remove('is-playing'); return; }
+      root.classList.add('is-playing');
+      root.style.setProperty('--dur', `${DURATION}ms`);
+      timer = window.setTimeout(() => {
+        // Loop through image frames only; never auto-open the video.
+        show(current >= lastImage ? 0 : current + 1);
+        schedule();
+      }, DURATION);
+    };
+    const stop = () => { stopped = true; schedule(); };
+
+    tabs.forEach((t, i) => t.addEventListener('click', () => { stop(); show(i); }));
+    root.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      stop();
+      show(current + (e.key === 'ArrowRight' ? 1 : -1));
+      tabs[current].focus();
+    });
+    root.addEventListener('pointerenter', () => { clearTimeout(timer); root.classList.remove('is-playing'); });
+    root.addEventListener('pointerleave', () => schedule());
+
+    // Only autoplay while visible.
+    new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) schedule();
+      else { clearTimeout(timer); root.classList.remove('is-playing'); }
+    }, { threshold: 0.4 }).observe(root);
+
+    show(0);
+  });
+
+  // Page-level arrow keys drive the first switcher when nothing else has focus.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.fs') || t.matches('input, textarea, [contenteditable]')) return;
+    const first = document.querySelector<HTMLElement>('.fs');
+    first?.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true }));
+  });
+</script>
