@@ -16,3 +16,6 @@ dist/
 # Root-level personal documents (not part of the site)
 /*.md
 /*.tsx
+
+# Vercel build output
+.vercel/
